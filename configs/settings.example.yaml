@@ -1,0 +1,15 @@
+platform:
+  name: FF Nexus
+  environment: development
+  provider_mode: simulated  # simulated | live_authorized
+  official_public_api_available: false
+
+simulation:
+  default_match_duration_sec: 0.5
+  max_concurrency_likes: 50
+  enable_live_server_automation: false
+
+security:
+  tls_verify: true
+  jwt_algorithm: HS256
+  rate_limit_requests_per_min: 120

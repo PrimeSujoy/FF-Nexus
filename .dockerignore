@@ -1,0 +1,13 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.db
+.env
+.streamlit/secrets.toml
+data/
+frontend/
+tests/
+docs/
+.git/
+.pytest_cache/

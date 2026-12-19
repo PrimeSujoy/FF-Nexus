@@ -1,0 +1,91 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ffnexus}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ffnexus_change_me}
+      POSTGRES_DB: ${POSTGRES_DB:-ffnexus}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ffnexus}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  streamlit:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-ffnexus}:${POSTGRES_PASSWORD:-ffnexus_change_me}@postgres:5432/${POSTGRES_DB:-ffnexus}
+      REDIS_URL: redis://redis:6379/0
+      PORT: 8501
+    ports:
+      - "8501:8501"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["python", "worker.py"]
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-ffnexus}:${POSTGRES_PASSWORD:-ffnexus_change_me}@postgres:5432/${POSTGRES_DB:-ffnexus}
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-ffnexus}:${POSTGRES_PASSWORD:-ffnexus_change_me}@postgres:5432/${POSTGRES_DB:-ffnexus}
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    profiles: ["api"]
+
+  telegram-bot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["python", "telegram-bot/bot.py"]
+    env_file:
+      - .env
+    environment:
+      TELEGRAM_API_BASE_URL: http://api:8000/api/v1
+    depends_on:
+      - api
+    profiles: ["bot"]
+
+volumes:
+  postgres_data:
